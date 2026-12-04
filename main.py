@@ -13,6 +13,11 @@ import sys
 
 IMAGE_NAME = "entry.png"
 
+# The eight bytes every PNG file starts with. Checking them after the
+# copy proves the destination is a whole image file, not a truncated
+# write or a copy that landed on the wrong name.
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
 
 def image_in_repo():
     """Work out where the shipped image lives, next to this script."""
@@ -27,6 +32,22 @@ def output_dir():
     return wanted
 
 
+def check_copy(source, target):
+    """Confirm the copy is complete and is really a PNG, then say so."""
+    with open(target, "rb") as handle:
+        head = handle.read(len(PNG_MAGIC))
+    if head != PNG_MAGIC:
+        print("copy is not a PNG: " + target, file=sys.stderr)
+        return 1
+    copied = os.path.getsize(target)
+    original = os.path.getsize(source)
+    if copied != original:
+        print("copy size differs: " + target, file=sys.stderr)
+        return 1
+    print("checked " + target + " (" + str(copied) + " bytes, PNG)")
+    return 0
+
+
 def main():
     source = image_in_repo()
     if not os.path.isfile(source):
@@ -39,7 +60,7 @@ def main():
     # not just by whoever ran the script.
     os.chmod(target, 0o644)
     print("wrote " + target)
-    return 0
+    return check_copy(source, target)
 
 
 if __name__ == "__main__":
